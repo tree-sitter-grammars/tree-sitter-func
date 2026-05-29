@@ -1,0 +1,385 @@
+// FunC grammar for tree-sitter (native DSL).
+// Translated from grammar.js + grammar/{utils,types,expressions,functions,statements}.js.
+
+macro sep1(s: rule_t, rule: rule_t) rule_t {
+    seq(rule, repeat(seq(s, rule)))
+}
+macro sep2(s: rule_t, rule: rule_t) rule_t {
+    seq(rule, repeat1(seq(s, rule)))
+}
+macro sep(s: rule_t, rule: rule_t) rule_t {
+    optional(sep1(s, rule))
+}
+macro comma_sep(rule: rule_t) rule_t { sep(",", rule) }
+macro comma_sep1(rule: rule_t) rule_t { sep1(",", rule) }
+macro comma_sep2(rule: rule_t) rule_t { sep2(",", rule) }
+
+// 5-level manually-nested multiline comment (matches JS for-loop expansion).
+let _mc0: rule_t = seq("{-", regexp(r"[^-]*-+([^-}][^-]*-+)*"), "}")
+let _mc1: rule_t = seq("{-", repeat(choice(regexp(r"[^-{]"), regexp(r"-[^}]"), regexp(r"\{[^-]"), _mc0)), "-}")
+let _mc2: rule_t = seq("{-", repeat(choice(regexp(r"[^-{]"), regexp(r"-[^}]"), regexp(r"\{[^-]"), _mc1)), "-}")
+let _mc3: rule_t = seq("{-", repeat(choice(regexp(r"[^-{]"), regexp(r"-[^}]"), regexp(r"\{[^-]"), _mc2)), "-}")
+let _mc4: rule_t = seq("{-", repeat(choice(regexp(r"[^-{]"), regexp(r"-[^}]"), regexp(r"\{[^-]"), _mc3)), "-}")
+let _mc5: rule_t = seq("{-", repeat(choice(regexp(r"[^-{]"), regexp(r"-[^}]"), regexp(r"\{[^-]"), _mc4)), "-}")
+
+grammar {
+    language: "func",
+    extras: [regexp(r"\s"), comment],
+    word: identifier,
+}
+
+rule translation_unit { repeat(_top_level_item) }
+
+rule _top_level_item {
+    choice(
+        function_definition,
+        include_directive,
+        pragma_directive,
+        global_var_declarations,
+        const_var_declarations,
+    )
+}
+
+rule include_directive {
+    seq("#include", alias(_string_literal, include_path), ";")
+}
+
+rule pragma_directive {
+    seq(
+        "#pragma",
+        choice("version", "not-version", "test-version-set"),
+        optional(alias(regexp(r"(\^|<=|>=|<|>|=)"), version_operator)),
+        optional("\""),
+        alias(regexp(r"\d"), major_version),
+        optional(seq(
+            ".",
+            alias(regexp(r"\d"), minor_version),
+            optional(seq(".", alias(regexp(r"\d"), patch_version))),
+        )),
+        optional("\""),
+        ";",
+    )
+}
+
+rule global_var_declarations {
+    seq("global", comma_sep1(_global_var_declaration), ";")
+}
+
+rule const_var_declarations {
+    seq("const", optional(field(type, _type)), comma_sep1(_const_var_declaration), ";")
+}
+
+rule _global_var_declaration {
+    seq(field(type, optional(_type)), field(name, identifier))
+}
+
+rule _const_var_declaration {
+    seq(field(name, identifier), "=", field(value, _expression))
+}
+
+// types.js
+
+rule _type { choice(_atomic_type, function_type) }
+
+rule function_type { prec_right(100, seq(_atomic_type, "->", _type)) }
+
+rule _atomic_type {
+    choice(
+        primitive_type, var, hole_type, type_identifier,
+        tensor_type, unit_type, tuple_type, _parenthesized_type,
+    )
+}
+
+rule _parenthesized_type { seq("(", _type, ")") }
+
+rule primitive_type {
+    choice("int", "cell", "slice", "builder", "cont", "tuple")
+}
+
+rule tensor_type { seq("(", comma_sep2(_type), ")") }
+rule tuple_type { seq("[", comma_sep(_type), "]") }
+
+rule var { "var" }
+rule hole_type { alias(underscore, hole_type) }
+rule unit_type { "()" }
+
+rule type_identifier { alias(identifier, type_identifier) }
+
+// expressions.js
+
+rule _expression { _expr10 }
+
+rule _expr10 {
+    prec(10, seq(
+        _expr13,
+        optional(seq(
+            choice("=", "+=", "-=", "*=", "/=", "~/=", "^/=", "%=", "~%=", "^%=",
+                "<<=", ">>=", "~>>=", "^>>=", "&=", "|=", "^="),
+            _expr10,
+        )),
+    ))
+}
+
+rule _expr13 {
+    prec(13, seq(
+        _expr15,
+        optional(seq("?", _expression, ":", _expr13)),
+    ))
+}
+
+rule _expr15 {
+    prec(15, seq(
+        _expr17,
+        optional(seq(choice("==", "<", ">", "<=", ">=", "!=", "<=>"), _expr17)),
+    ))
+}
+
+rule _expr17 {
+    prec_left(17, seq(
+        _expr20,
+        repeat(seq(choice("<<", ">>", "~>>", "^>>"), _expr20)),
+    ))
+}
+
+rule _expr20 {
+    prec_left(20, seq(
+        optional("-"),
+        _expr30,
+        repeat(seq(choice("-", "+", "|", "^"), _expr30)),
+    ))
+}
+
+rule _expr30 {
+    prec_left(30, seq(
+        _expr75,
+        repeat(seq(choice("*", "/", "%", "~/", "^/", "~%", "^%", "/%", "&"), _expr75)),
+    ))
+}
+
+rule _expr75 { prec(75, seq(optional("~"), _expr80)) }
+
+rule _expr80 { prec_left(80, seq(_expr90, repeat(method_call))) }
+
+rule method_call {
+    prec_left(80, seq(
+        choice(".", "~"),
+        field(method_name, identifier),
+        field(arguments, _expr100),
+    ))
+}
+
+rule _expr90 {
+    prec_left(90, choice(_expr100, variable_declaration, function_application))
+}
+
+rule function_application {
+    prec_left(90, seq(
+        field(function, _nontype_expr100),
+        field(arguments, repeat1(choice(
+            identifier, parenthesized_expression, tensor_expression, unit_literal,
+        ))),
+    ))
+}
+
+rule variable_declaration {
+    prec_left(90, seq(
+        field(type, type_expression),
+        field(variable, choice(
+            identifier, tuple_expression, tensor_expression, parenthesized_expression,
+        )),
+    ))
+}
+
+rule type_expression {
+    prec(101, choice(
+        primitive_type, "type", var,
+        parenthesized_type_expression, tensor_type_expression, tuple_type_expression,
+    ))
+}
+
+rule parenthesized_type_expression { prec(101, seq("(", type_expression, ")")) }
+rule tensor_type_expression { prec(101, seq("(", comma_sep2(type_expression), ")")) }
+rule tuple_type_expression { prec(101, seq("[", comma_sep1(type_expression), "]")) }
+
+rule _nontype_expr100 {
+    prec(100, choice(
+        parenthesized_expression, tensor_expression, tuple_expression, unit_literal,
+        primitive_type, identifier, number, underscore, string,
+    ))
+}
+
+rule _expr100 { prec(100, choice(type_expression, _nontype_expr100)) }
+
+rule unit_literal { "()" }
+
+rule parenthesized_expression { seq("(", _expression, ")") }
+rule tensor_expression { seq("(", comma_sep2(_expression), ")") }
+rule tuple_expression { seq("[", comma_sep(_expression), "]") }
+
+// functions.js
+
+rule function_definition {
+    seq(
+        field(type_variables, optional(type_variables_list)),
+        field(return_type, _type),
+        field(name, function_name),
+        field(arguments, parameter_list),
+        field(specifiers, seq(
+            optional("impure"),
+            optional(inline),
+            optional(method_id),
+        )),
+        choice(
+            ";",
+            field(body, block_statement),
+            field(asm_body, asm_function_body),
+        ),
+    )
+}
+
+rule function_name { regexp(r"(`.*`)|((\.|~)?(([a-zA-Z_](\w|['?:])+)|([a-zA-Z])))") }
+
+rule inline { choice("inline", "inline_ref") }
+rule method_id { seq("method_id", optional(seq("(", choice(number, string), ")"))) }
+
+rule type_variables_list {
+    seq("forall", comma_sep(seq(optional("type"), type_identifier)), "->")
+}
+
+rule parameter_list { seq("(", comma_sep(parameter_declaration), ")") }
+
+rule parameter_declaration {
+    prec(1, choice(
+        seq(
+            optional(field(type, _type)),
+            alias(choice(field(name, identifier), underscore), parameter),
+        ),
+        field(type, _type),
+    ))
+}
+
+rule asm_function_body { seq(asm_specifier, repeat1(asm_instruction), ";") }
+
+rule asm_specifier {
+    seq(
+        "asm",
+        optional(seq(
+            "(",
+            repeat(alias(identifier, parameter)),
+            optional(seq("->", repeat(number))),
+            ")",
+        )),
+    )
+}
+
+rule asm_instruction {
+    choice(
+        prec(2, multiline_asm_instruction),
+        prec(1, alias(token(regexp(r#""[^"]*""#)), asm_instruction)),
+    )
+}
+
+rule multiline_asm_instruction {
+    seq(
+        "\"\"\"",
+        repeat(alias(_multiline_string_fragment, multiline_string_fragment)),
+        "\"\"\"",
+    )
+}
+
+rule _multiline_string_fragment {
+    prec_right(0, choice(
+        regexp(r#"[^"]+"#),
+        seq(regexp(r#""[^"]*""#), repeat(regexp(r#"[^"]+"#))),
+    ))
+}
+
+// statements.js
+
+rule _statement {
+    choice(
+        return_statement, block_statement, expression_statement, empty_statement,
+        repeat_statement, if_statement, do_statement, while_statement, try_statement,
+    )
+}
+
+rule return_statement { seq("return", _expression, ";") }
+rule block_statement { seq("{", repeat(_statement), "}") }
+rule expression_statement { seq(_expression, ";") }
+rule empty_statement { ";" }
+
+rule repeat_statement {
+    seq("repeat", field(count, _expression), field(body, block_statement))
+}
+
+rule if_statement { seq(choice("if", "ifnot"), _if_statement_contents) }
+
+rule _if_statement_contents {
+    seq(
+        field(condition, _expression),
+        field(consequent, block_statement),
+        field(alternative, optional(choice(
+            seq("else", block_statement),
+            seq(choice("elseif", "elseifnot"), _if_statement_contents),
+        ))),
+    )
+}
+
+rule do_statement {
+    seq("do",
+        field(body, block_statement),
+        "until",
+        field(postcondition, _expression))
+}
+
+rule while_statement {
+    seq("while",
+        field(precondition, _expression),
+        field(body, block_statement))
+}
+
+rule try_statement {
+    seq(
+        "try", "{", repeat(_statement), "}",
+        "catch",
+        seq("(", comma_sep(identifier), ")"),
+        "{", repeat(_statement), "}",
+    )
+}
+
+// grammar.js continued
+
+rule number {
+    token(seq(
+        optional("-"),
+        choice(
+            seq("0x", regexp(r"[0-9a-fA-F]+")),
+            regexp(r"[0-9]+"),
+        ),
+    ))
+}
+
+rule string {
+    choice(
+        _string_literal,
+        _raw_slice_const, _slice_const_address, _int_const_hex,
+        _string_sha_first_32, _string_sha_256, _string_crc_32,
+    )
+}
+rule _string_literal { regexp(r#""[^"]*""#) }
+rule _raw_slice_const { seq(_string_literal, alias("s", string_type)) }
+rule _slice_const_address { seq(_string_literal, alias("a", string_type)) }
+rule _int_const_hex { seq(_string_literal, alias("u", string_type)) }
+rule _string_sha_first_32 { seq(_string_literal, alias("h", string_type)) }
+rule _string_sha_256 { seq(_string_literal, alias("H", string_type)) }
+rule _string_crc_32 { seq(_string_literal, alias("c", string_type)) }
+
+rule identifier { regexp(r"(`.*`)|([a-zA-Z_](\w|['?:])+)|([a-zA-Z])") }
+rule underscore { "_" }
+
+rule comment {
+    token(choice(
+        seq(";;", regexp(r"[^\n]*")),
+        _mc5,
+    ))
+}
