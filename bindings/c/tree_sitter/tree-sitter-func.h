@@ -7,7 +7,7 @@ typedef struct TSLanguage TSLanguage;
 extern "C" {
 #endif
 
-extern TSLanguage *tree_sitter_func();
+const TSLanguage *tree_sitter_func(void);
 
 #ifdef __cplusplus
 }

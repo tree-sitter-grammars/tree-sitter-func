@@ -1,8 +1,7 @@
-/* eslint-disable arrow-parens */
 
-const {commaSep} = require('./utils.js');
+import {commaSep} from './utils.js';
 
-module.exports = {
+export default {
   function_definition: $ => seq(
     field('type_variables', optional($.type_variables_list)),
     field('return_type', $._type),

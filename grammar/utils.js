@@ -67,7 +67,7 @@ const commaSep1 = (rule) => sep1(',', rule);
 */
 const commaSep2 = (rule) => sep2(',', rule);
 
-module.exports = {
+export {
   sep,
   sep1,
   sep2,
