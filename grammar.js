@@ -1,16 +1,13 @@
-/* eslint-disable arrow-parens */
-/* eslint-disable camelcase */
-/* eslint-disable-next-line spaced-comment */
 /// <reference types="tree-sitter-cli/dsl" />
 // @ts-check
 
-const {commaSep1} = require('./grammar/utils.js');
-const types = require('./grammar/types.js');
-const expressions = require('./grammar/expressions.js');
-const functions = require('./grammar/functions.js');
-const statements = require('./grammar/statements.js');
+import {commaSep1} from './grammar/utils.js';
+import types from './grammar/types.js';
+import expressions from './grammar/expressions.js';
+import functions from './grammar/functions.js';
+import statements from './grammar/statements.js';
 
-module.exports = grammar({
+export default grammar({
   name: 'func',
 
   extras: $ => [

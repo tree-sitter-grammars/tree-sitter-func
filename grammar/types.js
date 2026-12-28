@@ -1,8 +1,7 @@
-/* eslint-disable arrow-parens */
 
-const {commaSep, commaSep2} = require('./utils.js');
+import {commaSep, commaSep2} from './utils.js';
 
-module.exports = {
+export default {
   _type: $ => choice(
     $._atomic_type,
     $.function_type,

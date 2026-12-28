@@ -1,0 +1,48 @@
+{
+  "$schema": "https://tree-sitter.github.io/tree-sitter/assets/schemas/config.schema.json",
+  "grammars": [
+    {
+      "name": "func",
+      "camelcase": "FunC",
+      "title": "FunC",
+      "scope": "source.func",
+      "file-types": [
+        "fc"
+      ],
+      "highlights": "queries/highlights.scm",
+      "injection-regex": "^(fc|func)$",
+      "class-name": "TreeSitterFunC"
+    }
+  ],
+  "metadata": {
+    "version": "1.0.0",
+    "license": "MIT",
+    "description": "FunC grammar for tree-sitter",
+    "authors": [
+      {
+        "name": "akifoq"
+      },
+      {
+        "name": "Amaan Qureshi",
+        "email": "amaanq12@gmail.com"
+      },
+      {
+        "name": "Dan Volkov",
+        "email": "die.marmelade@yandex.ru"
+      }
+    ],
+    "links": {
+      "repository": "https://github.com/tree-sitter-grammars/tree-sitter-func"
+    }
+  },
+  "bindings": {
+    "c": true,
+    "go": true,
+    "java": false,
+    "node": true,
+    "python": true,
+    "rust": true,
+    "swift": true,
+    "zig": false
+  }
+}

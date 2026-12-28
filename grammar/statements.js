@@ -1,8 +1,7 @@
-/* eslint-disable arrow-parens */
 
-const {commaSep} = require('./utils');
+import {commaSep} from './utils.js';
 
-module.exports = {
+export default {
   _statement: $ => choice(
     $.return_statement,
     $.block_statement,
